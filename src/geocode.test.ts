@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { geocode } from "./geocode.ts";
+import { bulkUrl, geocode } from "./geocode.ts";
 import type { Marina } from "./types.ts";
 
 const rec = (postcode: string, lat: number | null = null): Marina => ({
@@ -43,5 +43,18 @@ test("geocode batches lookups, fills coordinates and reuses the cache", async ()
     globalThis.fetch = realFetch;
     delete process.env.CACHE_DIR;
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("bulkUrl reads POSTCODES_IO_URL at call time", () => {
+  const saved = process.env.POSTCODES_IO_URL;
+  try {
+    process.env.POSTCODES_IO_URL = "http://localhost:1234/pc";
+    assert.equal(bulkUrl(), "http://localhost:1234/pc");
+    delete process.env.POSTCODES_IO_URL;
+    assert.equal(bulkUrl(), "https://api.postcodes.io/postcodes");
+  } finally {
+    if (saved === undefined) delete process.env.POSTCODES_IO_URL;
+    else process.env.POSTCODES_IO_URL = saved;
   }
 });

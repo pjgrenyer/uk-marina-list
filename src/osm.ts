@@ -4,7 +4,9 @@ import { normalisePostcode } from "./normalise.ts";
 import type { Marina } from "./types.ts";
 
 export const SOURCE = "osm";
-const OVERPASS_URL = process.env.OVERPASS_URL ?? "https://overpass-api.de/api/interpreter";
+/** Resolved per call, since .env is loaded after the modules are imported. */
+export const overpassUrl = (): string =>
+  process.env.OVERPASS_URL ?? "https://overpass-api.de/api/interpreter";
 
 /**
  * Every leisure=marina node, way and relation inside the UK national
@@ -56,8 +58,8 @@ export function elementToMarina(el: OsmElement): Marina {
 
 export async function fetchOsm(): Promise<Marina[]> {
   const body = new URLSearchParams({ data: QUERY }).toString();
-  const res = await cached(SOURCE, { method: "POST", url: OVERPASS_URL, body }, () =>
-    fetchJson<OverpassResponse>(OVERPASS_URL, {
+  const res = await cached(SOURCE, { method: "POST", url: overpassUrl(), body }, () =>
+    fetchJson<OverpassResponse>(overpassUrl(), {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",

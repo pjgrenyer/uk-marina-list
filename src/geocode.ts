@@ -6,7 +6,9 @@ import { normalisePostcode } from "./normalise.ts";
 import type { Marina } from "./types.ts";
 
 export const SOURCE = "postcodes-io";
-const BULK_URL = process.env.POSTCODES_IO_URL ?? "https://api.postcodes.io/postcodes";
+/** Resolved per call, since .env is loaded after the modules are imported. */
+export const bulkUrl = (): string =>
+  process.env.POSTCODES_IO_URL ?? "https://api.postcodes.io/postcodes";
 const BATCH = 100;
 
 interface BulkResponse {
@@ -57,8 +59,8 @@ export async function lookupPostcodes(postcodes: string[]): Promise<Map<string, 
   for (let i = 0; i < missing.length; i += BATCH) {
     const batch = missing.slice(i, i + BATCH);
     const body = JSON.stringify({ postcodes: batch });
-    const res = await cached(SOURCE, { method: "POST", url: BULK_URL, body }, () =>
-      fetchJson<BulkResponse>(BULK_URL, {
+    const res = await cached(SOURCE, { method: "POST", url: bulkUrl(), body }, () =>
+      fetchJson<BulkResponse>(bulkUrl(), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body,
