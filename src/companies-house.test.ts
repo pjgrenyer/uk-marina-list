@@ -31,3 +31,9 @@ test("toMarinas merges both searches and marks SIC-only records", () => {
   assert.equal(byId["1"]!.postcode, "SO31 4NA");
   assert.equal(byId["1"]!.address, "1 Quay, Hamble, England");
 });
+
+test('isUkAddress falls back to the postcode when country is "Not specified"', () => {
+  assert.equal(isUkAddress({ country: "Not specified", postal_code: "PO6 4TJ" }), true);
+  assert.equal(isUkAddress({ country: "Not specified", postal_code: "75001" }), false);
+  assert.equal(isUkAddress({ country: "Not specified" }), false);
+});

@@ -56,12 +56,12 @@ const UK_POSTCODE = /^[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$/;
 
 /**
  * Keep companies with a UK registered office: the country, if given, must
- * be a UK nation; if it is missing, the postcode must look like a UK one.
+ * be a UK nation; if it is missing or "Not specified", the postcode must look like a UK one.
  */
 export function isUkAddress(addr: ChAddress | undefined): boolean {
   if (!addr) return false;
   const country = addr.country?.trim().toLowerCase();
-  if (country) return UK_COUNTRIES.has(country);
+  if (country && country !== "not specified") return UK_COUNTRIES.has(country);
   return UK_POSTCODE.test(normalisePostcode(addr.postal_code));
 }
 
