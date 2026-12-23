@@ -58,3 +58,35 @@ test("bulkUrl reads POSTCODES_IO_URL at call time", () => {
     else process.env.POSTCODES_IO_URL = saved;
   }
 });
+
+test("cached lookups are scoped to the configured endpoint", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "marina-geo-"));
+  process.env.CACHE_DIR = dir;
+  const savedUrl = process.env.POSTCODES_IO_URL;
+  const realFetch = globalThis.fetch;
+  const urls: string[] = [];
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    urls.push(url);
+    const { postcodes } = JSON.parse(String(init.body)) as { postcodes: string[] };
+    const result = postcodes.map((q) => ({ query: q, result: { latitude: 50, longitude: -1 } }));
+    return new Response(JSON.stringify({ status: 200, result }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const input = [rec("SO31 4NA")];
+    process.env.POSTCODES_IO_URL = "http://localhost:1111/pc";
+    await geocode(input);
+    await geocode(input);
+    assert.deepEqual(urls, ["http://localhost:1111/pc"], "same endpoint hits the cache");
+    process.env.POSTCODES_IO_URL = "http://localhost:2222/pc";
+    await geocode(input);
+    assert.deepEqual(urls, ["http://localhost:1111/pc", "http://localhost:2222/pc"]);
+    await geocode(input);
+    assert.equal(urls.length, 2, "second endpoint is cached too");
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.CACHE_DIR;
+    if (savedUrl === undefined) delete process.env.POSTCODES_IO_URL;
+    else process.env.POSTCODES_IO_URL = savedUrl;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
