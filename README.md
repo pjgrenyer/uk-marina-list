@@ -3,6 +3,22 @@ Compile a comprehensive list of UK marinas from Companies House, OpenStreetMap a
 
 The pipeline pulls marinas (businesses providing moorings on UK rivers, canals and coasts) from several sources, merges records that describe the same place, and marks each row with how far it can be trusted. Rows that need a human look also go into a separate review file.
 
+The output is a best-effort list, not an authoritative register. Read [Scope and limitations](#scope-and-limitations) before relying on it.
+
+## How the list is generated
+
+`npm run pipeline` runs these stages in order. Each one reads the raw cache where it can, so a rerun is quick.
+
+1. **Companies House.** Two advanced searches of active companies: SIC code 93290, and names containing "marina". Each search is split by incorporation date where the API's result limit would be exceeded. Results are kept only if the registered office is in the UK. Records found only by the SIC search are kept only if their name looks like a marina or mooring business.
+2. **OpenStreetMap.** One Overpass query for `leisure=marina` inside the GB boundary.
+3. **Trade bodies.** Any CSVs saved in `input/trade/`. Nothing is scraped.
+4. **Geocode.** Companies House records have no coordinates, so each is located by its postcode using postcodes.io. Records that already have coordinates keep them.
+5. **Build.** Records that describe the same marina are merged, every row gets a `confidence` value and any `flags`, and the results are written to `output/marinas.csv` (everything) and `output/review.csv` (rows that need a look).
+
+Each stage's output is written to `output/stages/<name>.json`, so you can rerun from any stage.
+
+**Last full run (2026-12-25):** Companies House 1,020 records, OpenStreetMap 1,008, trade bodies 0 (no CSVs saved yet). 1,009 of the Companies House records were located by postcode. The build produced 1,877 marinas, of which 60 are `confirmed`, and 1,826 rows went to the review file. Most rows come from a single source, so most need checking.
+
 ## Setup
 
 You need Node 18 or later.
@@ -29,7 +45,7 @@ Variables are read from `.env` in the project root if it exists; anything alread
 
 | Source | Label | How |
 | --- | --- | --- |
-| **Companies House** | `companies-house` | Advanced search, active companies only, run twice: by SIC code 93290 and by `company_name_includes=marina`. Only UK registered offices are kept. |
+| **Companies House** | `companies-house` | Advanced search, active companies only, run twice: by SIC code 93290 and by `company_name_includes=marina`. Only UK registered offices are kept. The search returns at most 10,000 results per query, so the incorporation date range (from 1800 to today) is split in half wherever a window holds more. A SIC-only match is kept only if its name contains a marina-like word (marina, harbour, yacht, boat, mooring, pontoon, wharf, quay, waterside, boatyard, dock, basin). |
 | **OpenStreetMap** | `osm` | One Overpass query for every `leisure=marina` node, way and relation inside the GB boundary, with `out center` so polygons get a point. |
 | **Trade and membership bodies** | from file name | Hand-saved CSVs in `input/trade/` (British Marine Find A Member, RYA, The Green Blue, Canal & River Trust, or anything else). These sites are not scraped. |
 
@@ -104,6 +120,39 @@ The rules live in `flagsFor()` in `src/merge.ts`:
 | `possible false positive` | `flags` | A contributing Companies House record came only from the SIC 93290 search and its name does not contain "marina". SIC 93290 covers all sorts of recreation businesses. This can sit alongside either confidence value. |
 | `unmatched` | `flags` | The row is a single record that matched nothing. |
 | `no location` | `flags` | No source gave coordinates and the postcode didn't geocode. |
+
+## Scope and limitations
+
+**What the list is.** A machine-built list of businesses that operate marinas or moorings, drawn from public registers, community mapping and any trade-body lists you add. It is meant as a starting point for research and outreach, not as a complete or verified register.
+
+**Geographic scope.**
+- OpenStreetMap is limited to the GB boundary (England, Scotland and Wales). Northern Ireland marinas only appear if Companies House lists them.
+- Companies House includes any UK registered office, so it can include Northern Ireland companies. Its UK filter also accepts a missing country when the postcode is UK-shaped.
+- Anything outside the UK is excluded from Companies House results.
+
+**Companies House.**
+- Only companies that are registered there. Councils, harbour authorities, Canal & River Trust, community trusts, sole traders and partnerships are missing unless they show up in OpenStreetMap or a trade list.
+- A company's registered office is often an accountant's or a head office, not the marina. Location matching against other sources will miss many of these records, and the postcode used for geocoding is the registered office, not the water.
+- Coverage depends on the company's SIC codes, which the company declares itself. A marina registered under another code and without "marina" in its name is missed.
+- SIC 93290 covers all sorts of amusement and recreation businesses. The name filter for SIC-only matches removes many of them, but it also removes marinas whose names have none of the marina-like words (for example, a plain surname or place name). I haven't measured how many marinas that drops.
+- The search is split by incorporation date. Companies without an incorporation date may not be returned. I haven't checked how many there are.
+- Only active companies are included, so recently dissolved marinas are excluded.
+
+**OpenStreetMap.**
+- Coverage is community-maintained and uneven. Some marinas are missing, some are out of date, and many have no operator or name.
+- The same marina can appear as several objects, for example a basin and its pontoons. Deduplication merges objects that are close and similarly named, but it can also miss duplicates or merge different sites.
+
+**Trade and membership bodies.** Only the lists you save in `input/trade/` are used, and none were saved for the last run. Membership lists cover only members. Nothing is scraped, and each body's terms still apply to whatever you save.
+
+**Matching and flags.** Matching is heuristic. Name similarity and the 300 m radius can merge two distinct marinas on one site, and can miss the same marina when its names differ a lot across sources. The `confirmed` flag only means two sources agree. It doesn't mean the details are current.
+
+**Geocoding.** Postcode-level coordinates are approximate. A postcode can cover a large area and a marina can sit several hundred metres from its postcode point. Records with no postcode stay without a location.
+
+**Freshness.** The list is a snapshot. Marinas open, close and change operators, and the raw caches are not refreshed automatically. Rerun the affected stages to update it.
+
+**Licensing.** OpenStreetMap data is © OpenStreetMap contributors and is licensed under the Open Database Licence (ODbL), so anything you publish that is derived from it needs OSM attribution and must follow the ODbL share-alike terms. Companies House data is published under the Open Government Licence. Check the terms of any trade-body list before you share it.
+
+**Not checked.** The live Companies House and postcodes.io calls ran successfully on the last run, but the pipeline has not been checked against an independent list of UK marinas, so the completeness and accuracy of the output are unmeasured.
 
 ## Caching and rerunning
 
