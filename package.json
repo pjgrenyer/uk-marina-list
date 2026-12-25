@@ -1,0 +1,25 @@
+{
+  "name": "uk-marina-list",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Compile a comprehensive list of UK marinas from Companies House, OpenStreetMap and trade bodies",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "fetch:companies-house": "tsx src/cli.ts fetch:companies-house",
+    "fetch:osm": "tsx src/cli.ts fetch:osm",
+    "fetch:trade": "tsx src/cli.ts fetch:trade",
+    "geocode": "tsx src/cli.ts geocode",
+    "build": "tsx src/cli.ts build",
+    "pipeline": "tsx src/cli.ts pipeline",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test \"src/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}
